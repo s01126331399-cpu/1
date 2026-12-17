@@ -1,8 +1,9 @@
-# بناء تطبيق Android عبر GitHub Actions
+# دليل بناء وتحديث تطبيق Android
 
-1. ارفع **محتويات هذا المجلد** إلى جذر المستودع، بحيث تظهر المجلدات `web` و`server` و`scripts` و`.github` مباشرة في الصفحة الرئيسية.
-2. تأكد من وجود الملف `.github/workflows/android-apk.yml`.
-3. افتح تبويب Actions ثم اختر Build Android APK.
-4. بعد نجاح التشغيل، افتح صفحة التشغيل ونزّل الملف من قسم Artifacts باسم `Smart-WA-Android-APK`.
+1. ارفع محتويات هذا المجلد إلى جذر المستودع.
+2. تأكد من وجود `.github/workflows/android-apk.yml`.
+3. افتح GitHub Actions وانتظر نجاح Build Android APK.
+4. ستجد APK في Artifacts، كما سيُنشر تلقائيًا في Releases.
+5. التطبيق يفحص GitHub Releases عند فتحه ويعرض رابط تنزيل أحدث APK. التثبيت النهائي يتطلب موافقة المستخدم في Android.
 
-ملاحظة: الملف الناتج Debug APK للتجربة، وليس إصدارًا موقّعًا للنشر على Google Play. بناء APK لا يفعّل إرسال WhatsApp تلقائيًا؛ يلزم إعداد خادم وبيانات Meta الرسمية وموافقة المستلمين.
+للتفاصيل راجع `docs/GITHUB-AUTO-UPDATES-AR.md`.

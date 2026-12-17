@@ -200,6 +200,28 @@ function clearData(){if(confirm('تحذير: سيتم حذف جميع البيا
 function importCSV(file){if(!file)return;let r=new FileReader();r.onload=()=>{let lines=r.result.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean);if(lines.length<2)return alert('الملف فارغ');let delim=lines[0].includes(';')?';':',';let parse=line=>{let out=[],v='',q=false;for(let i=0;i<line.length;i++){let ch=line[i];if(ch==='"'&&line[i+1]==='"'){v+='"';i++}else if(ch==='"')q=!q;else if(ch===delim&&!q){out.push(v.trim());v=''}else v+=ch}out.push(v.trim());return out};let h=parse(lines[0]).map(x=>x.toLowerCase());let ni=h.findIndex(x=>['name','الاسم','العميل'].includes(x)),pi=h.findIndex(x=>['phone','mobile','الهاتف','رقم الهاتف','الموبايل'].includes(x)),li=h.findIndex(x=>['list','القائمة'].includes(x)),ti=h.findIndex(x=>['labels','التصنيفات','التصنيف'].includes(x)),ii=h.findIndex(x=>['interest','الاهتمام','الخدمة'].includes(x)),si=h.findIndex(x=>['status','الحالة'].includes(x));if(pi<0)return alert('يجب وجود عمود للهاتف باسم phone أو الهاتف');let added=0,dups=0;for(let line of lines.slice(1)){let a=parse(line),p=phone(a[pi]);if(!p||p==='+20')continue;if(state.customers.some(c=>c.phone===p)){dups++;continue}let legacyList=li>=0?(a[li]||''):'', importedLabels=ti>=0?String(a[ti]||'').split(/[|،;]/).map(v=>v.trim()).filter(Boolean):[];if(legacyList&&!importedLabels.includes(legacyList))importedLabels.push(legacyList);state.customers.push({id:id(),name:a[ni]||'بدون اسم',phone:p,email:'',listName:legacyList,labels:importedLabels,interest:ii>=0?(a[ii]||''):'',notes:'',consent:false,optout:false,status:si>=0?(a[si]||'نشط'):'نشط',followupAt:'',lastContactAt:'',purchaseValue:0,source:'CSV',createdAt:new Date().toISOString()});added++}save();render();alert(`تم استيراد ${added} عميل. تم تجاوز ${dups} رقم مكرر. لم يتم منح أي عميل موافقة تلقائيًا.`)};r.readAsText(file,'utf-8')}
 function exportCSV(){let rows=[['name','phone','email','list','labels','interest','consent','optout','status','followupAt','lastContactAt','purchaseValue','lastOutcome','notes'],...state.customers.map(c=>[c.name,c.phone,c.email,c.listName,(c.labels||[]).join('|'),c.interest,c.consent?'yes':'no',c.optout?'yes':'no',c.status,c.followupAt,c.lastContactAt,c.purchaseValue,c.lastOutcome,c.notes])];let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));a.download='customers.csv';a.click();URL.revokeObjectURL(a.href)}
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+// GitHub release update checker. APK installation always requires Android user confirmation.
+const UPDATE_REPO='s01126331399-cpu/1';
+const APP_BUILD_VERSION='3.7.0';
+async function checkGitHubUpdate(showNoUpdate=false){
+  let box=document.getElementById('github-update-box');
+  if(!box){box=document.createElement('section');box.id='github-update-box';box.style.cssText='margin:14px;padding:14px;border:1px solid #b8d9c8;border-radius:14px;background:#f0faf4;color:#173d2c;';document.body.prepend(box)}
+  box.textContent='جارٍ التحقق من وجود تحديث...';
+  try{
+    const r=await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`,{headers:{'Accept':'application/vnd.github+json'}});
+    if(!r.ok)throw new Error('لا يوجد إصدار منشور أو تعذر الاتصال');
+    const release=await r.json();
+    const apk=(release.assets||[]).find(a=>a.name.toLowerCase().endsWith('.apk'));
+    if(!apk)throw new Error('الإصدار موجود لكن ملف APK غير مرفق');
+    const tag=(release.tag_name||'').replace(/^android-build-/,'');
+    box.innerHTML='';
+    const title=document.createElement('strong');title.textContent='تحديثات التطبيق';box.appendChild(title);
+    const info=document.createElement('p');info.textContent=`أحدث إصدار متاح: ${release.name||release.tag_name}`;box.appendChild(info);
+    const link=document.createElement('a');link.href=apk.browser_download_url;link.textContent='تنزيل تحديث APK من GitHub';link.target='_blank';link.rel='noopener';link.style.cssText='display:inline-block;padding:10px 14px;background:#16845b;color:white;border-radius:9px;text-decoration:none;font-weight:700';box.appendChild(link);
+    const note=document.createElement('p');note.textContent='بعد التنزيل افتح ملف APK ووافق على التثبيت. قد يطلب Android السماح بالتثبيت من هذا المصدر.';box.appendChild(note);
+  }catch(e){box.textContent='تعذر فحص التحديثات الآن. تأكد من اتصال الإنترنت ومن نشر إصدار يحتوي على APK.';}
+}
+window.addEventListener('load',()=>checkGitHubUpdate());
 render();
 </script>
 </body></html>
