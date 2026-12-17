@@ -27,14 +27,23 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: web/package.json
 
       - name: Install dependencies
         working-directory: web
         run: npm install
 
-      - name: Generate Android project
+      - name: Prepare web assets
+        run: |
+          node scripts/prepare-web.js
+          test -f web/www/index.html
+          echo "Web assets ready"
+
+      - name: Verify Capacitor config
+        working-directory: web
+        run: |
+          node -e "const c=require('./capacitor.config.json'); if(c.webDir!=='www') process.exit(1); console.log(c)"
+
+      - name: Add Android
         working-directory: web
         run: npx cap add android
 
@@ -53,4 +62,5 @@ jobs:
         with:
           name: Smart-WA-Android-APK
           path: web/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
           retention-days: 14
