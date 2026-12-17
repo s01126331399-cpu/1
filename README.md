@@ -15,7 +15,3 @@ Open `web/cloud.html` from the deployed web root. It provides Arabic login/regis
 - Linux/macOS: `./scripts/build-android.sh`
 - Arabic instructions: `docs/ANDROID-NEXT-STEPS-AR.md`
 - The helper configures the deployed HTTPS dashboard URL and creates/syncs the Capacitor Android project. It does not sign or publish an APK automatically.
-
-
-## GitHub Android build
-See `GITHUB-ANDROID-AR.md`. GitHub Actions builds a debug APK artifact after files are committed to the repository.
