@@ -19,7 +19,7 @@ The Android app is a control panel. Actual campaign delivery is performed by the
 - Does not automatically retry rejected sends.
 - Stops a campaign when Meta returns quality/rate protection codes 130429 or 131048.
 - Stops a campaign after the configured number of failed jobs (default 3) and cancels remaining queued jobs.
-- `CAMPAIGNS_PAUSED=true` is a server-wide emergency pause. Set it to `false` only after testing and reviewing policy/account quality.
+- `CAMPAIGNS_PAUSED=true` is a server-wide emergency pause. Set it to `false` only after testing and reviewing policy/account quality. Restart the worker container/process after changing this environment variable.
 - A worker accepted/submitted response is not proof of delivery or reading. Delivery confirmation requires webhook signature verification and reconciliation, which remains a production prerequisite.
 
 ## Screen-off behavior
