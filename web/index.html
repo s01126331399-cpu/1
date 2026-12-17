@@ -46,6 +46,7 @@ main{padding:22px}
  <button class="navbtn" data-page="customers">♙ العملاء</button>
  <button class="navbtn" data-page="lists">▤ القوائم والتصنيفات</button>
  <button class="navbtn" data-page="campaigns">➤ الحملات</button>
+ <button class="navbtn" data-page="whatsapp">▣ ربط واتساب</button>
  <button class="navbtn" data-page="smart">✦ المساعد الذكي</button>
  <button class="navbtn" data-page="discovery">⌕ اكتشاف تصنيفات واتساب</button>
  <button class="navbtn" data-page="followups">◷ المتابعات</button>
@@ -71,7 +72,7 @@ function fmt(d){return new Date(d).toLocaleString('ar-EG')}
 function nav(){document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.page===page))}
 function go(p){page=p;nav();render()}
 document.querySelectorAll('.navbtn').forEach(b=>b.onclick=()=>go(b.dataset.page));
-function render(){nav();const m=document.getElementById('main');({dashboard:dashboard,customers:customersPage,lists:listsPage,campaigns:campaignsPage,smart:smartPage,discovery:discoveryPage,followups:followupsPage,reports:reportsPage,templates:templatesPage,settings:settingsPage,help:helpPage}[page]||dashboard)(m)}
+function render(){nav();const m=document.getElementById('main');({dashboard:dashboard,customers:customersPage,lists:listsPage,campaigns:campaignsPage,whatsapp:whatsappPage,smart:smartPage,discovery:discoveryPage,followups:followupsPage,reports:reportsPage,templates:templatesPage,settings:settingsPage,help:helpPage}[page]||dashboard)(m)}
 function head(title,desc,actions=''){return `<div class="pagehead"><div><h2>${title}</h2><div class="muted small">${desc||''}</div></div><div class="row">${actions}</div></div>`}
 function dashboard(m){
  const opted=state.customers.filter(c=>c.consent&&!c.optout).length;
@@ -92,6 +93,26 @@ function dashboard(m){
  <section class="panel"><h3>حالة موافقات العملاء</h3><div class="notice">لا يرسل هذا الإصدار رسائل واتساب تلقائيًا. لا تُدرج في الحملات إلا من وافق صراحةً على استقبال الرسائل، واحترم إلغاء الاشتراك.</div><div class="statline"><span>موافقات مسجلة</span><b>${opted}</b></div><div class="statline"><span>إلغاء اشتراك</span><b>${state.customers.filter(c=>c.optout).length}</b></div><div class="statline"><span>بلا موافقة</span><b>${state.customers.filter(c=>!c.consent&&!c.optout).length}</b></div></section></div>`;
 }
 
+function whatsappPage(m){
+ m.innerHTML=head('ربط واتساب','اختار طريقة الربط المناسبة لإدارة حملاتك')+`
+ <div class="grid2">
+  <section class="panel">
+   <h3>ربط جهاز عن طريق QR</h3>
+   <p class="muted">افتح WhatsApp Web في نافذة مستقلة، ثم امسح رمز QR من تطبيق واتساب بيزنس على هاتفك.</p>
+   <div class="notice">مهم: رمز QR يظهر من موقع WhatsApp Web نفسه، وليس من صفحة البرنامج. بعد الربط يمكنك استخدام المحادثات وفتح رسائل العملاء، لكن الربط لا يمنح هذا البرنامج صلاحية إرسال حملات آلية أو قراءة المحادثات تلقائيًا.</div>
+   <ol><li>اضغط «فتح شاشة QR».</li><li>من واتساب بيزنس على الهاتف: ⋮ ثم الأجهزة المرتبطة ثم ربط جهاز.</li><li>امسح الرمز الظاهر في النافذة الجديدة.</li><li>ارجع للبرنامج وشغّل الحملة؛ ستفتح محادثة كل عميل والرسالة جاهزة، وتضغط إرسال بنفسك.</li></ol>
+   <button onclick="window.open('https://web.whatsapp.com/','_blank','noopener')">فتح شاشة QR في واتساب ويب</button>
+  </section>
+  <section class="panel">
+   <h3>الإرسال الآلي من داخل البرنامج</h3>
+   <p>للإرسال من الخادم حتى لو شاشة الموبايل مطفية، استخدم WhatsApp Cloud API الرسمي من Meta.</p>
+   <ul><li>ربط رقم WhatsApp Business Platform.</li><li>قوالب رسائل معتمدة للحملات التي تبدأها الشركة.</li><li>استيراد العملاء مع تسجيل موافقتهم.</li><li>جدولة الحملات وإيقافها ومتابعة نتائجها.</li></ul>
+   <div class="notice">هذه الوظيفة تحتاج نشر خادم البرنامج وإعداد Meta وقاعدة البيانات. لا تضع Access Token داخل صفحة الويب أو ملف APK.</div>
+   <a href="https://developers.facebook.com/docs/whatsapp/cloud-api/" target="_blank" rel="noopener">دليل Meta الرسمي لـ WhatsApp Cloud API</a>
+  </section>
+ </div>
+ <section class="panel" style="margin-top:14px"><h3>حالة الربط</h3><p class="muted">لا يستطيع الإصدار المحلي التحقق من حالة جلسة WhatsApp Web أو معرفة ما إذا كان الهاتف قد أكمل مسح QR. بعد الربط، جرّب فتح محادثة من صفحة الحملات.</p><button class="secondary" onclick="go('campaigns')">الانتقال إلى الحملات</button></section>`;
+}
 function smartStats(){
  const all=state.customers, eligible=all.filter(c=>c.consent&&!c.optout), noConsent=all.filter(c=>!c.consent&&!c.optout), opted=all.filter(c=>c.optout);
  const seen=new Map();all.forEach(c=>{let k=String(c.phone||'').replace(/\D/g,'');if(k)seen.set(k,(seen.get(k)||0)+1)});
