@@ -32,6 +32,7 @@ main{padding:22px}
 @media(max-width:900px){.layout{grid-template-columns:1fr}nav{position:sticky;top:0;z-index:5;background:#fff}.navbtn{padding:11px 13px}.quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){main{padding:13px}.dashboard-welcome{padding:18px}.dashboard-welcome h2{font-size:20px}.quick-actions{gap:8px}.quick-action{padding:12px;min-height:72px}.quick-icon{width:36px;height:36px}.quick-action strong{font-size:13px}.quick-action small{font-size:10px}}
 
+.navbtn{display:flex;align-items:center;gap:9px;min-height:44px}.navbtn::first-letter{font-size:18px}.quick-icon{font-size:20px;font-weight:800;line-height:1}.panel ol,.panel ul{padding-right:22px;line-height:1.9}.panel li{margin:4px 0}
 </style>
 </head>
 <body>
@@ -51,6 +52,7 @@ main{padding:22px}
  <button class="navbtn" data-page="reports">▥ التقارير</button>
  <button class="navbtn" data-page="templates">▧ القوالب</button>
  <button class="navbtn" data-page="settings">⚙ الإعدادات والبيانات</button>
+ <button class="navbtn" data-page="help">ⓘ تعليمات التشغيل</button>
 </nav>
 <main id="main"></main>
 </div>
@@ -69,7 +71,7 @@ function fmt(d){return new Date(d).toLocaleString('ar-EG')}
 function nav(){document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.page===page))}
 function go(p){page=p;nav();render()}
 document.querySelectorAll('.navbtn').forEach(b=>b.onclick=()=>go(b.dataset.page));
-function render(){nav();const m=document.getElementById('main');({dashboard:dashboard,customers:customersPage,lists:listsPage,campaigns:campaignsPage,smart:smartPage,discovery:discoveryPage,followups:followupsPage,reports:reportsPage,templates:templatesPage,settings:settingsPage}[page]||dashboard)(m)}
+function render(){nav();const m=document.getElementById('main');({dashboard:dashboard,customers:customersPage,lists:listsPage,campaigns:campaignsPage,smart:smartPage,discovery:discoveryPage,followups:followupsPage,reports:reportsPage,templates:templatesPage,settings:settingsPage,help:helpPage}[page]||dashboard)(m)}
 function head(title,desc,actions=''){return `<div class="pagehead"><div><h2>${title}</h2><div class="muted small">${desc||''}</div></div><div class="row">${actions}</div></div>`}
 function dashboard(m){
  const opted=state.customers.filter(c=>c.consent&&!c.optout).length;
@@ -191,6 +193,20 @@ function templateModal(){showModal(`<h3>قالب جديد</h3><form id="template
 function deleteTemplate(tid){state.templates=state.templates.filter(t=>t.id!==tid);save();render()}
 function settingsPage(m){m.innerHTML=head('الإعدادات والبيانات','إدارة بيانات النسخة المحلية')+`<div class="grid2"><section class="panel"><h3>إعدادات الشركة</h3><form id="settingsForm"><div class="field"><label>اسم الشركة</label><input name="businessName" value="${esc(state.settings.businessName)}"></div><div class="field"><label>رمز الدولة الافتراضي بدون +</label><input name="countryCode" value="${esc(state.settings.countryCode)}" placeholder="20"></div><button>حفظ الإعدادات</button></form></section><section class="panel"><h3>البيانات والخصوصية</h3><p class="muted small">تُحفظ البيانات في مساحة التخزين المحلية للمتصفح على هذا الجهاز. احفظ نسخة احتياطية بانتظام، ولا تمسح بيانات المتصفح قبل التصدير.</p><div class="row"><button onclick="backup()">تنزيل نسخة احتياطية</button><button class="danger" onclick="clearData()">مسح كل البيانات</button></div><br><div class="notice">لتثبيت التطبيق على Android: انشر مجلد المشروع على استضافة HTTPS، وافتح الرابط في Chrome ثم القائمة ⋮ ثم «تثبيت التطبيق». لا يمكن تثبيت PWA من ملف ZIP مباشرة. لا يحتوي هذا الإصدار على خادم مركزي أو مزامنة بين الأجهزة أو إدارة مستخدمين متعددة. هذه وظائف مرحلة لاحقة تحتاج Backend واستضافة.</div></section></div>`;
  document.getElementById('settingsForm').onsubmit=e=>{e.preventDefault();state.settings=Object.fromEntries(new FormData(e.target));save();alert('تم حفظ الإعدادات')}}
+function helpPage(m){
+ m.innerHTML=head('تعليمات التشغيل','دليل سريع لاستخدام التطبيق وربط واتساب بشكل صحيح')+`
+ <section class="panel" style="margin-bottom:14px"><h3>1) ابدأ بأمان واحفظ بياناتك</h3>
+ <ol><li>من «الإعدادات والبيانات» اكتب اسم النشاط ورمز الدولة.</li><li>اضغط «نسخة احتياطية» بانتظام واحتفظ بملف JSON في مكان آمن.</li><li>لا تضغط «مسح كل البيانات» إلا بعد التأكد من وجود نسخة احتياطية.</li></ol></section>
+ <section class="panel" style="margin-bottom:14px"><h3>2) إضافة العملاء وتصنيفهم</h3>
+ <ol><li>افتح «العملاء» لإضافة عميل يدويًا أو استيراد CSV.</li><li>راجع صيغة أرقام الهاتف ورمز الدولة.</li><li>سجّل موافقة العميل التسويقية الحقيقية وتاريخ/مصدر الموافقة قبل إدراجه في حملة.</li><li>استخدم «القوائم والتصنيفات» لتقسيم الجمهور.</li></ol></section>
+ <section class="panel" style="margin-bottom:14px"><h3>3) إعداد حملة</h3>
+ <ol><li>أنشئ الحملة وحدد الجمهور المؤهل فقط.</li><li>عند استخدام WhatsApp Cloud API، استخدم قالب Meta معتمدًا للرسائل التي تبدأها الشركة.</li><li>ابدأ باختبار محدود، وراقب نتائج التسليم والردود ومعدلات الرفض.</li><li>احترم طلبات إلغاء الاشتراك فورًا.</li></ol></section>
+ <section class="panel" style="margin-bottom:14px"><h3>4) ربط واتساب والمزامنة</h3>
+ <div class="notice">هذا الإصدار يحتوي على واجهة Cloud API وخادم Webhook تجريبي. حاليًا يستقبل الخادم أحداث Webhook ويحفظ الحمولة الخام للتدقيق، لكنه لا يزامن الرسائل الواردة تلقائيًا إلى قائمة العملاء ولا يقرأ محادثات تطبيق WhatsApp Business على الهاتف. يلزم إعداد Meta App وWhatsApp Business Platform ورقم الهاتف وWebhook وقاعدة البيانات ومتغيرات البيئة وربط كل حساب بمالك البيانات قبل تفعيل المزامنة.</div>
+ <p>لا يمكن للتطبيق قراءة المحادثات أو Labels من تطبيق WhatsApp Business مباشرة عبر واجهة عامة. المزامنة الرسمية تكون للأحداث والرسائل التي تتيحها WhatsApp Business Platform بعد إعداد Webhook والصلاحيات.</p></section>
+ <section class="panel"><h3>5) حدود مهمة</h3>
+ <ul><li>لا توجد طريقة مضمونة لتفادي الحظر؛ استخدم موافقات صريحة وقوالب معتمدة ومعدلات إرسال ملتزمة بسياسات Meta.</li><li>بيانات النسخة المحلية محفوظة في المتصفح/التطبيق على هذا الجهاز، ولا تنتقل تلقائيًا إلى نسخة Cloud.</li><li>تثبيت تحديث APK يتطلب موافقة Android. تحديث فوق النسخة الحالية يحتاج توقيع Release ثابتًا.</li></ul></section>`;
+}
 function showModal(content){document.getElementById('modalRoot').innerHTML=`<div class="modalback" onclick="if(event.target===this)closeModal()"><div class="modal">${content}</div></div>`}
 function closeModal(){document.getElementById('modalRoot').innerHTML=''}
 function backup(){let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='swcm-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)}
