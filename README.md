@@ -4,7 +4,7 @@ This package starts the upgrade of the supplied v2.4 project into an Android-ins
 
 **Data safety:** the v2.4 app is copied intact under `web/`; its LocalStorage key `swcm_local_v1` remains unchanged. Keep the original ZIP and make a JSON backup before migrating. The new cloud database is separate; it does not automatically reach into a browser's LocalStorage.
 
-See `docs/DEPLOY-AND-MIGRATE.md` for setup, migration, Meta configuration and APK build. `docs/legacy-v2.4.md` preserves the original feature/limitation notes.
+See `docs/DEPLOY-AND-MIGRATE.md` for setup, migration, Meta configuration and APK build. For always-on VPS deployment, see `docs/CLOUD-24-7-AR.md`. `docs/legacy-v2.4.md` preserves the original feature/limitation notes.
 
 ## Mobile-friendly cloud console (new)
 Open `web/cloud.html` from the deployed web root. It provides Arabic login/register, customer CSV import, campaign creation/listing and queue action. Configure reverse proxy so `/api` routes to the Express service and static HTML is served on the same HTTPS origin. This is a functional starter UI; before public production, complete security review and add UI-level role controls.

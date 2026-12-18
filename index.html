@@ -206,7 +206,72 @@ function applyDiscoveredLabels(cid){let c=state.customers.find(x=>x.id===cid);if
 function applyImportedLabels(cid){let c=state.customers.find(x=>x.id===cid);if(!c)return;c.labels=[...new Set([...(c.labels||[]),...(c.waLabels||[])])];save();discoveryPage(document.getElementById('main'))}
 function applyAllDiscoveredLabels(){let n=0;state.customers.forEach(c=>{let p=discoverCustomerLabels(c),before=(c.labels||[]).length;c.labels=[...new Set([...(c.labels||[]),...p])];if(c.labels.length>before)n++});save();discoveryPage(document.getElementById('main'));alert('تم تحديث التصنيفات المقترحة لعدد '+n+' عميل. راجعها ويمكنك تعديلها من صفحة العميل.')}
 function downloadWALabelTemplate(){let csv='phone,label\r\n+201000000000,عميل جديد\r\n+201111111111,طلب جديد\r\n';let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));a.download='whatsapp-labels-template.csv';a.click();URL.revokeObjectURL(a.href)}
-function importWALabelsCSV(file){if(!file)return;let r=new FileReader();r.onload=()=>{let lines=r.result.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean);if(lines.length<2)return alert('الملف لا يحتوي على بيانات.');let delim=lines[0].includes(';')?';':',';let parse=line=>{let out=[],v='',q=false;for(let i=0;i<line.length;i++){let ch=line[i];if(ch==='"'&&line[i+1]==='"'){v+='"';i++}else if(ch==='"')q=!q;else if(ch===delim&&!q){out.push(v.trim());v=''}else v+=ch}out.push(v.trim());return out};let h=parse(lines[0]).map(normText),pi=h.findIndex(x=>['phone','mobile','الهاتف','رقم الهاتف','الموبايل'].includes(x)),li=h.findIndex(x=>['label','labels','التصنيف','التصنيفات','التسمية'].includes(x));if(pi<0||li<0)return alert('يجب وجود عمودين باسم phone وlabel أو الهاتف والتصنيف.');let added=0,notFound=0;for(let line of lines.slice(1)){let a=parse(line),p=phone(a[pi]),label=String(a[li]||'').trim();if(!p||!label)continue;let c=state.customers.find(x=>phone(x.phone)===p);if(!c){notFound++;continue}c.waLabels=[...new Set([...(c.waLabels||[]),label])];added++}save();discoveryPage(document.getElementById('main'));alert('تم ربط '+added+' تسمية بعملائها. أرقام لم يتم العثور عليها: '+notFound+'. لم تتغير موافقات التسويق.')} ;r.readAsText(file,'utf-8')}
+function importWALabelsCSV(file){
+ if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  const raw=String(reader.result||'').replace(/^\uFEFF/,'');
+  const parseCSV=(input,delimiter)=>{
+   const rows=[];let row=[],value='',quoted=false;
+   for(let i=0;i<input.length;i++){
+    const ch=input[i],next=input[i+1];
+    if(ch==='"'&&quoted&&next==='"'){value+='"';i++}
+    else if(ch==='"'){quoted=!quoted}
+    else if(ch===delimiter&&!quoted){row.push(value.trim());value=''}
+    else if((ch==='\n'||ch==='\r')&&!quoted){
+     if(ch==='\r'&&next==='\n')i++;
+     row.push(value.trim());value='';
+     if(row.some(cell=>cell!==''))rows.push(row);
+     row=[];
+    }else value+=ch;
+   }
+   row.push(value.trim());if(row.some(cell=>cell!==''))rows.push(row);
+   return rows;
+  };
+  const firstLine=raw.split(/\r?\n/,1)[0]||'';
+  const delimiter=(firstLine.split(';').length>firstLine.split(',').length)?';':',';
+  const table=parseCSV(raw,delimiter);
+  if(table.length<2)return alert('الملف لا يحتوي على بيانات.');
+  const headers=table[0].map(normText);
+  const phoneIndex=headers.findIndex(x=>['phone','mobile','phone number','mobile number','الهاتف','رقم الهاتف','رقم التليفون','التليفون','الموبايل','رقم المحمول','رقم'].includes(x));
+  const labelIndex=headers.findIndex(x=>['label','labels','label name','التصنيف','التصنيفات','التسمية','اسم التصنيف'].includes(x));
+  const nameIndex=headers.findIndex(x=>['name','customer','contact','الاسم','اسم العميل','جهة الاتصال'].includes(x));
+  if(phoneIndex<0||labelIndex<0)return alert('يجب وجود عمودين على الأقل: phone وlabel أو الهاتف والتصنيف.');
+  const normalizeNumber=value=>{
+   let digits=String(value||'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/\D/g,'');
+   if(!digits)return '';
+   if(digits.startsWith('00'))digits=digits.slice(2);
+   const country=String(state.settings.countryCode||'20').replace(/\D/g,'')||'20';
+   if(digits.startsWith(country)&&digits.length>=country.length+8){}
+   else if(digits.startsWith('0')&&digits.length>=9)digits=country+digits.slice(1);
+   else if(digits.length>=8&&digits.length<=11)digits=country+digits;
+   return digits.length>=8&&digits.length<=15?digits:'';
+  };
+  const byPhone=new Map();
+  state.customers.forEach(c=>{const key=normalizeNumber(c.phone);if(key&&!byPhone.has(key))byPhone.set(key,c)});
+  let created=0,updated=0,invalid=0,rows=0;
+  for(const cells of table.slice(1)){
+   const key=normalizeNumber(cells[phoneIndex]||'');
+   const labelCell=String(cells[labelIndex]||'').trim();
+   if(!key||!labelCell){invalid++;continue}
+   const labels=[...new Set(labelCell.split(/[|،;]/).map(x=>x.trim()).filter(Boolean))];
+   if(!labels.length){invalid++;continue}
+   let customer=byPhone.get(key);
+   if(!customer){
+    const normalized='+'+key;
+    customer={id:id(),name:(nameIndex>=0?String(cells[nameIndex]||'').trim(): '')||normalized,phone:normalized,labels:[],waLabels:[],consent:false,optout:false,status:'محتمل',interest:'',notes:'',contactNotes:'',createdAt:new Date().toISOString()};
+    state.customers.push(customer);byPhone.set(key,customer);created++;
+   }else updated++;
+   customer.labels=Array.isArray(customer.labels)?customer.labels:[];
+   customer.waLabels=Array.isArray(customer.waLabels)?customer.waLabels:[];
+   labels.forEach(label=>{if(!customer.waLabels.includes(label))customer.waLabels.push(label);if(!customer.labels.includes(label))customer.labels.push(label)});
+   rows++;
+  }
+  save();discoveryPage(document.getElementById('main'));
+  alert('اكتمل الاستيراد.\nأرقام جديدة أُضيفت: '+created+'\nعملاء موجودون تم تحديثهم: '+updated+'\nصفوف غير صالحة: '+invalid+'\nإجمالي الصفوف المرتبطة: '+rows+'\nلم يتم تغيير حالة الموافقة التسويقية.');
+ };
+ reader.readAsText(file,'utf-8');
+}
 
 function reportsPage(m){let total=state.customers.length,eligible=state.customers.filter(c=>c.consent&&!c.optout).length,sent=state.campaigns.reduce((n,c)=>n+Object.values(c.delivery||{}).filter(v=>v==='sent').length,0),skipped=state.campaigns.reduce((n,c)=>n+Object.values(c.delivery||{}).filter(v=>v==='skipped').length,0),replies=state.customers.filter(c=>c.lastOutcome==='replied').length,buys=state.customers.filter(c=>c.lastOutcome==='purchased').length;let labels=[...new Set(state.customers.flatMap(c=>c.labels||[]))].map(t=>({t,n:state.customers.filter(c=>(c.labels||[]).includes(t)).length})).sort((a,b)=>b.n-a.n);m.innerHTML=head('التقارير والتحليلات','مؤشرات من البيانات التي سجلتها بنفسك — لا تمثل إثبات تسليم أو قراءة')+`<div class="cards"><div class="card"><div class="metric-label">إجمالي العملاء</div><div class="metric">${total}</div></div><div class="card"><div class="metric-label">مؤهلون للتسويق</div><div class="metric">${eligible}</div></div><div class="card"><div class="metric-label">إرسال مؤكد يدويًا</div><div class="metric">${sent}</div></div><div class="card"><div class="metric-label">تم تخطيهم</div><div class="metric">${skipped}</div></div></div><div class="grid2"><section class="panel"><h3>نتائج المتابعة المسجلة</h3><div class="statline"><span>ردود مسجلة</span><b>${replies}</b></div><div class="statline"><span>عمليات شراء مسجلة</span><b>${buys}</b></div><div class="statline"><span>إجمالي قيمة المشتريات المدخلة</span><b>${state.customers.reduce((n,c)=>n+Number(c.purchaseValue||0),0).toLocaleString('ar-EG')}</b></div></section><section class="panel"><h3>أكثر التصنيفات استخدامًا</h3>${labels.length?labels.slice(0,10).map(x=>`<div class="statline"><span>${esc(x.t)}</span><b>${x.n}</b></div>`).join(''):'<div class="empty">أضف تصنيفات للعملاء لعرض التحليل.</div>'}</section></div><section class="panel" style="margin-top:14px"><h3>أداء الحملات</h3>${state.campaigns.length?`<div class="tablewrap"><table><thead><tr><th>الحملة</th><th>المستهدفون</th><th>إرسال مؤكد</th><th>تخطي</th><th>نسبة التأكيد</th></tr></thead><tbody>${state.campaigns.map(c=>{let ss=Object.values(c.delivery||{}).filter(v=>v==='sent').length,sk=Object.values(c.delivery||{}).filter(v=>v==='skipped').length;return `<tr><td>${esc(c.name)}</td><td>${c.recipients?.length||0}</td><td>${ss}</td><td>${sk}</td><td>${c.recipients?.length?Math.round(ss/c.recipients.length*100):0}%</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">لا توجد حملات بعد.</div>'}</section><div class="notice" style="margin-top:14px">التقارير تعتمد على تسجيلك اليدوي للنتائج. لا يمكن للنسخة المحلية معرفة قراءة الرسائل أو الردود تلقائيًا.</div>`}
 function templatesPage(m){m.innerHTML=head('القوالب','حفظ نصوص جاهزة لإعادة استخدامها',`<button onclick="templateModal()">+ قالب جديد</button>`)+ (state.templates.length?state.templates.map(t=>`<div class="panel" style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><b>${esc(t.name)}</b><button class="secondary" onclick="deleteTemplate('${t.id}')">حذف</button></div><p>${esc(t.body)}</p><small class="muted">قالب داخلي للمحتوى — ليس قالب Meta معتمدًا.</small></div>`).join(''):'<div class="panel empty">لا توجد قوالب محفوظة</div>')}
