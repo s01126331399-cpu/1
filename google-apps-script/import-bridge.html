@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ربط العملاء بـ Google Apps Script</title>
+<style>
+*{box-sizing:border-box}body{font-family:Tahoma,Arial;background:#f3f7f5;color:#19332b;margin:0;padding:20px}
+main{max-width:850px;margin:auto}.card{background:white;border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 4px 20px #163b2810}
+h1{color:#125b46}label{display:block;margin:12px 0 6px}input,button{font:inherit;padding:12px;border:1px solid #d4e2da;border-radius:10px;width:100%;margin:6px 0}
+button{background:#167553;color:white;border:0;cursor:pointer;font-weight:bold}.alt{background:#e8f3ed;color:#125b46}
+.muted{color:#64796e;font-size:13px}#log{white-space:pre-wrap;background:#f7faf8;padding:12px;border-radius:10px;min-height:70px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:600px){.grid{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<h1>أداة نقل العملاء إلى Google Sheets</h1>
+<p class="muted">استيراد CSV إلى مشروع Apps Script الذي أعددته. الأداة لا تتصل بواتساب نفسه ولا تجلب المحادثات القديمة.</p>
+<section class="card">
+<h2>بيانات الربط</h2>
+<label>رابط Web App المنشور من Apps Script</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+<label>APP_SECRET</label><input id="secret" type="password" autocomplete="off" placeholder="كلمة السر التي خزنتها في Script Properties">
+<label>ملف العملاء CSV</label><input id="file" type="file" accept=".csv,text/csv">
+<p class="muted">يدعم الأعمدة: name, phone, consent, optout, labels, waLabels, notes، أو العناوين العربية المقابلة. التصنيفات تحفظ مجتمعة. الاستيراد لا يمنح موافقة تسويقية تلقائيًا.</p>
+<button id="import">استيراد الملف على دفعات</button>
+</section>
+<section class="card"><h2>حالة الاتصال</h2><div class="grid"><button class="alt" id="status">قراءة حالة الطابور</button><button class="alt" id="pause">إيقاف الحملات مؤقتًا</button><button class="alt" id="resume">استئناف الحملات</button></div><div id="log">جاهز. أدخل رابط Web App والسر ثم اختر CSV.</div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);const log=s=>$('log').textContent=s;
+async function call(payload){
+ const url=$('url').value.trim(),secret=$('secret').value;
+ if(!url||!secret)throw Error('أدخل رابط Web App وAPP_SECRET أولًا.');
+ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...payload,secret})});
+ const t=await r.text();let d;try{d=JSON.parse(t)}catch{throw Error('الرد غير مفهوم. راجع رابط Web App وصلاحيات النشر.')}
+ if(!r.ok||d.ok===false)throw Error(d.error||('HTTP '+r.status));return d;
+}
+function parseCsv(text){
+ const first=text.split(/\r?\n/,1)[0]||'',delim=first.split(';').length>first.split(',').length?';':',';
+ const rows=[];let row=[],cell='',q=false;
+ for(let i=0;i<text.length;i++){let c=text[i],n=text[i+1];if(c==='"'&&q&&n==='"'){cell+='"';i++}else if(c==='"')q=!q;else if(c===delim&&!q){row.push(cell.trim());cell=''}else if((c==='\n'||c==='\r')&&!q){if(c==='\r'&&n==='\n')i++;row.push(cell.trim());cell='';if(row.some(x=>x))rows.push(row);row=[]}else cell+=c}
+ row.push(cell.trim());if(row.some(x=>x))rows.push(row);return rows;
+}
+$('import').onclick=async()=>{try{
+ const f=$('file').files[0];if(!f)throw Error('اختر ملف CSV');let rows=parseCsv((await f.text()).replace(/^\uFEFF/,''));
+ if(rows.length<2)throw Error('الملف لا يحتوي بيانات.');const h=rows.shift().map(x=>x.trim().toLowerCase());
+ const pick=(r,...keys)=>{for(const k of keys){let i=h.indexOf(k);if(i>=0)return r[i]||''}return ''};
+ const data=rows.map(r=>({phone:pick(r,'phone','mobile','رقم الهاتف','رقم التليفون','الموبايل','رقم'),name:pick(r,'name','الاسم','اسم العميل'),consent:/^(1|true|yes)$/i.test(pick(r,'consent','موافقة')),optout:/^(1|true|yes)$/i.test(pick(r,'optout','استبعاد')),labels:pick(r,'labels','label','التصنيفات','التصنيف','اسم التصنيف'),wa_labels:pick(r,'walabels','wa_labels','whatsapp labels','تصنيفات واتساب'),notes:pick(r,'notes','ملاحظات')})).filter(x=>x.phone);
+ if(!data.length)throw Error('لم أجد أرقامًا في عمود الهاتف.');let added=0,updated=0,skipped=0;
+ for(let i=0;i<data.length;i+=100){log('جاري إرسال الدفعة '+(Math.floor(i/100)+1)+' من '+Math.ceil(data.length/100)+'…');const d=await call({action:'importCustomers',rows:data.slice(i,i+100)});added+=Number(d.added||0);updated+=Number(d.updated||0);skipped+=Number(d.skipped||0)}
+ log('اكتمل النقل.\nإجمالي الصفوف ذات الأرقام: '+data.length+'\nجديد: '+added+'\nتحديث: '+updated+'\nمرفوض/غير صالح: '+skipped+'\nراجع Google Sheet للتأكد من التصنيفات قبل أي حملة.');
+ }catch(e){log('فشل الاستيراد: '+e.message)}};
+$('status').onclick=async()=>{try{log(JSON.stringify(await call({action:'status'}),null,2))}catch(e){log(e.message)}};
+$('pause').onclick=async()=>{try{log(JSON.stringify(await call({action:'pause',paused:true}),null,2))}catch(e){log(e.message)}};
+$('resume').onclick=async()=>{try{log(JSON.stringify(await call({action:'pause',paused:false}),null,2))}catch(e){log(e.message)}};
+</script></body></html>
