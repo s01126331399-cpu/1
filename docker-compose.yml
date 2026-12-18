@@ -1,22 +1,60 @@
 services:
   db:
     image: postgres:16-alpine
-    environment: { POSTGRES_DB: wa_campaigns, POSTGRES_USER: wauser, POSTGRES_PASSWORD: change-me-now }
-    volumes: ["pgdata:/var/lib/postgresql/data", "./server/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro"]
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U wauser -d wa_campaigns"], interval: 5s, timeout: 3s, retries: 10 }
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-wa_campaigns}
+      POSTGRES_USER: ${POSTGRES_USER:-wauser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD in the deployment environment}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./server/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-wauser} -d ${POSTGRES_DB:-wa_campaigns}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks: [internal]
+
   api:
-    image: node:22-alpine
-    working_dir: /app
-    volumes: ["./server:/app"]
-    command: sh -c "npm install && npm start"
+    build:
+      context: ./server
+    restart: unless-stopped
     env_file: ./server/.env
-    ports: ["8080:8080"]
-    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-wauser}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-wa_campaigns}
+      CAMPAIGNS_PAUSED: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [internal]
+
   worker:
-    image: node:22-alpine
-    working_dir: /app
-    volumes: ["./server:/app"]
-    command: sh -c "npm install && node src/worker.js"
+    build:
+      context: ./server
+    restart: unless-stopped
+    command: ["npm", "run", "worker"]
     env_file: ./server/.env
-    depends_on: { db: { condition: service_healthy } }
-volumes: { pgdata: {} }
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-wauser}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-wa_campaigns}
+      CAMPAIGNS_PAUSED: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks: [internal]
+
+volumes:
+  pgdata:
+
+networks:
+  internal:
+    driver: bridge
