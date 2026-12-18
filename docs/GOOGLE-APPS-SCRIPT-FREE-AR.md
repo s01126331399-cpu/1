@@ -10,19 +10,20 @@
 **تنبيه:** هذا ليس سيرفرًا دائمًا مضمونًا. Apps Script له حصص تشغيل وحدود زمنية وقد تتأخر المشغلات؛ لا يصلح ضمانًا لحملة لحظية 24/7 أو إرسال 1000 رسالة دفعة واحدة. يجب الالتزام بموافقة العملاء وسياسات Meta.
 
 ## إعداد أول مرة
-1. افتح https://script.google.com وسجّل دخولك بحساب Google.
-2. أنشئ مشروعًا جديدًا، ثم انسخ محتوى `google-apps-script/Code.gs` إلى ملف `Code.gs`.
-3. من Project Settings > Script Properties أضف:
+1. افتح https://sheets.google.com وأنشئ Google Sheet جديدًا.
+2. من داخل الشيت اختر Extensions > Apps Script (بهذا يكون المشروع مرتبطًا بالشيت).
+3. انسخ محتوى `google-apps-script/Code.gs` إلى ملف `Code.gs`.
+4. من Project Settings > Script Properties أضف:
    - `APP_SECRET`: كلمة سر طويلة عشوائية لا تشاركها.
    - `META_ACCESS_TOKEN`: رمز Meta Cloud API.
    - `META_PHONE_NUMBER_ID`: رقم Phone Number ID من Meta.
    - لا تضع هذه القيم في GitHub أو Google Sheet.
-4. شغّل الدالة `setup` يدويًا مرة واحدة ووافق على الصلاحيات. ستنشئ Sheets وتضيف Trigger كل دقيقة.
-5. من Deploy > New deployment اختر Web app:
+5. شغّل الدالة `setup` يدويًا مرة واحدة ووافق على الصلاحيات. ستنشئ تبويبات العملاء والطابور والسجل، وتضيف Trigger كل دقيقة.
+6. من Deploy > New deployment اختر Web app:
    - Execute as: Me
    - Who has access: Anyone
    - انسخ رابط Web App واحفظه بسرية؛ الحماية تعتمد على `APP_SECRET` داخل كل طلب.
-6. اختبر باستخدام رقمك أولًا وقالب Meta معتمد، ولا تبدأ حملة لعملاء قبل التحقق من موافقتهم.
+7. اختبر باستخدام رقمك أولًا وقالب Meta معتمد، ولا تبدأ حملة لعملاء قبل التحقق من موافقتهم.
 
 ## شكل طلبات Web App
 كل طلب POST يرسل JSON ويتضمن `secret` و`action`.
