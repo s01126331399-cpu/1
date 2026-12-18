@@ -220,7 +220,7 @@ function importWALabelsCSV(file){
   const labelIndex=headers.findIndex(x=>['label','labels','التصنيف','التصنيفات','التسمية','اسم التصنيف'].includes(x));
   const nameIndex=headers.findIndex(x=>['name','customer','contact','الاسم','اسم العميل','جهة الاتصال'].includes(x));
   if(phoneIndex<0||labelIndex<0)return alert('يجب وجود عمودين على الأقل: phone وlabel أو الهاتف والتصنيف.');
-  const normalizeNumber=value=>{const p=phone(value);return p.replace(/\D/g,'')};
+  const normalizeNumber=value=>{const raw=String(value||'').trim();if(!raw)return '';const digits=phone(raw).replace(/\D/g,'');return digits.length>=8&&digits.length<=15?digits:''};
   const byPhone=new Map();
   state.customers.forEach(c=>{const key=normalizeNumber(c.phone);if(key&&!byPhone.has(key))byPhone.set(key,c)});
   let created=0,updated=0,invalid=0,rows=0;
