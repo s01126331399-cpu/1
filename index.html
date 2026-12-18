@@ -211,24 +211,50 @@ function importWALabelsCSV(file){
  const reader=new FileReader();
  reader.onload=()=>{
   const raw=String(reader.result||'').replace(/^\uFEFF/,'');
-  const lines=raw.split(/\r?\n/).filter(line=>line.trim());
-  if(lines.length<2)return alert('الملف لا يحتوي على بيانات.');
-  const delimiter=lines[0].includes(';')?';':',';
-  const parse=line=>{const out=[];let value='',quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'&&line[i+1]==='"'){value+='"';i++}else if(ch==='"')quoted=!quoted;else if(ch===delimiter&&!quoted){out.push(value.trim());value=''}else value+=ch}out.push(value.trim());return out};
-  const headers=parse(lines[0]).map(normText);
-  const phoneIndex=headers.findIndex(x=>['phone','mobile','الهاتف','رقم الهاتف','الموبايل','رقم'].includes(x));
-  const labelIndex=headers.findIndex(x=>['label','labels','التصنيف','التصنيفات','التسمية','اسم التصنيف'].includes(x));
+  const parseCSV=(input,delimiter)=>{
+   const rows=[];let row=[],value='',quoted=false;
+   for(let i=0;i<input.length;i++){
+    const ch=input[i],next=input[i+1];
+    if(ch==='"'&&quoted&&next==='"'){value+='"';i++}
+    else if(ch==='"'){quoted=!quoted}
+    else if(ch===delimiter&&!quoted){row.push(value.trim());value=''}
+    else if((ch==='\n'||ch==='\r')&&!quoted){
+     if(ch==='\r'&&next==='\n')i++;
+     row.push(value.trim());value='';
+     if(row.some(cell=>cell!==''))rows.push(row);
+     row=[];
+    }else value+=ch;
+   }
+   row.push(value.trim());if(row.some(cell=>cell!==''))rows.push(row);
+   return rows;
+  };
+  const firstLine=raw.split(/\r?\n/,1)[0]||'';
+  const delimiter=(firstLine.split(';').length>firstLine.split(',').length)?';':',';
+  const table=parseCSV(raw,delimiter);
+  if(table.length<2)return alert('الملف لا يحتوي على بيانات.');
+  const headers=table[0].map(normText);
+  const phoneIndex=headers.findIndex(x=>['phone','mobile','phone number','mobile number','الهاتف','رقم الهاتف','رقم التليفون','التليفون','الموبايل','رقم المحمول','رقم'].includes(x));
+  const labelIndex=headers.findIndex(x=>['label','labels','label name','التصنيف','التصنيفات','التسمية','اسم التصنيف'].includes(x));
   const nameIndex=headers.findIndex(x=>['name','customer','contact','الاسم','اسم العميل','جهة الاتصال'].includes(x));
   if(phoneIndex<0||labelIndex<0)return alert('يجب وجود عمودين على الأقل: phone وlabel أو الهاتف والتصنيف.');
-  const normalizeNumber=value=>{const raw=String(value||'').trim();if(!raw)return '';const digits=phone(raw).replace(/\D/g,'');return digits.length>=8&&digits.length<=15?digits:''};
+  const normalizeNumber=value=>{
+   let digits=String(value||'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/\D/g,'');
+   if(!digits)return '';
+   if(digits.startsWith('00'))digits=digits.slice(2);
+   const country=String(state.settings.countryCode||'20').replace(/\D/g,'')||'20';
+   if(digits.startsWith(country)&&digits.length>=country.length+8){}
+   else if(digits.startsWith('0')&&digits.length>=9)digits=country+digits.slice(1);
+   else if(digits.length>=8&&digits.length<=11)digits=country+digits;
+   return digits.length>=8&&digits.length<=15?digits:'';
+  };
   const byPhone=new Map();
   state.customers.forEach(c=>{const key=normalizeNumber(c.phone);if(key&&!byPhone.has(key))byPhone.set(key,c)});
   let created=0,updated=0,invalid=0,rows=0;
-  for(const line of lines.slice(1)){
-   const cells=parse(line),rawPhone=cells[phoneIndex]||'',key=normalizeNumber(rawPhone);
+  for(const cells of table.slice(1)){
+   const key=normalizeNumber(cells[phoneIndex]||'');
    const labelCell=String(cells[labelIndex]||'').trim();
    if(!key||!labelCell){invalid++;continue}
-   const labels=[...new Set(labelCell.split(/[|،]/).map(x=>x.trim()).filter(Boolean))];
+   const labels=[...new Set(labelCell.split(/[|،;]/).map(x=>x.trim()).filter(Boolean))];
    if(!labels.length){invalid++;continue}
    let customer=byPhone.get(key);
    if(!customer){
